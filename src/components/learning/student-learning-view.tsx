@@ -55,7 +55,6 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
   const [completingTopicId, setCompletingTopicId] = useState<string | null>(null);
   const [learningPercentage, setLearningPercentage] = useState<number>(learningProgress.percentage);
   const topicReaderRef = useRef<HTMLDivElement | null>(null);
-  const [downloadingResourceIndex, setDownloadingResourceIndex] = useState<number | null>(null);
 
   // Topic Practice Session State
   const [practiceTopic, setPracticeTopic] = useState<{
@@ -314,29 +313,34 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
 
   const completedTopicsCount = completedTopicIds.length;
 
-  const downloadLearningResource = async (resource: LearningResource, index: number) => {
+  const downloadLearningResource = (resource: LearningResource) => {
     if (!resource.url) return;
-    setDownloadingResourceIndex(index);
+
+    const safeTitle = resource.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "learning-document";
+    const filename = `${safeTitle}${resource.type === "pdf" && !/\.pdf$/i.test(safeTitle) ? ".pdf" : ""}`;
+    let downloadUrl = resource.url;
+    let isSupabaseStorageFile = false;
 
     try {
-      const response = await fetch(resource.url, { mode: "cors" });
-      if (!response.ok) throw new Error("Download failed");
-
-      const blob = await response.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      const safeTitle = resource.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "learning-document";
-      anchor.href = objectUrl;
-      anchor.download = `${safeTitle}${resource.type === "pdf" ? ".pdf" : ""}`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      const parsedUrl = new URL(resource.url);
+      isSupabaseStorageFile = parsedUrl.hostname.endsWith(".supabase.co") &&
+        parsedUrl.pathname.includes("/storage/v1/object/public/");
+      if (isSupabaseStorageFile && resource.type === "pdf") {
+        parsedUrl.searchParams.set("download", filename);
+        downloadUrl = parsedUrl.toString();
+      }
     } catch {
-      window.open(resource.url, "_blank", "noopener,noreferrer");
-    } finally {
-      setDownloadingResourceIndex(null);
+      // Keep using the original URL when a resource URL is not absolute.
     }
+
+    const anchor = document.createElement("a");
+    anchor.href = downloadUrl;
+    anchor.download = filename;
+    anchor.rel = "noopener noreferrer";
+    if (!isSupabaseStorageFile) anchor.target = "_blank";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
   };
 
   return (
@@ -927,11 +931,10 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
                             </div>
                             <button
                               type="button"
-                              onClick={() => void downloadLearningResource(res, idx)}
-                              disabled={downloadingResourceIndex === idx}
-                              className="rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70"
+                              onClick={() => downloadLearningResource(res)}
+                              className="rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-blue-800"
                             >
-                              {downloadingResourceIndex === idx ? "Preparing..." : "Open / Download ↗"}
+                              Open / Download ↗
                             </button>
                           </div>
                         );

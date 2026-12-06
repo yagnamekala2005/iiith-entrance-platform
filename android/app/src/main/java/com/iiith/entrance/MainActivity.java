@@ -1,13 +1,22 @@
 package com.iiith.entrance;
 
+import android.Manifest;
+import android.app.DownloadManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Environment;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.CookieManager;
 import android.webkit.WebSettings;
+import android.webkit.URLUtil;
 import android.webkit.WebView;
 import android.widget.Toast;
 import androidx.activity.OnBackPressedCallback;
@@ -23,8 +32,13 @@ import ee.forgr.capacitor.social.login.ModifiedMainActivityForSocialLoginPlugin;
 import ee.forgr.capacitor.social.login.SocialLoginPlugin;
 
 public class MainActivity extends BridgeActivity implements ModifiedMainActivityForSocialLoginPlugin, PaymentResultWithDataListener {
+    private static final int REQUEST_DOWNLOAD_STORAGE_PERMISSION = 201;
     private RazorpayNativePlugin activeRazorpayPlugin;
     private boolean doubleBackToExitPressedOnce = false;
+    private String pendingDownloadUrl;
+    private String pendingDownloadUserAgent;
+    private String pendingDownloadContentDisposition;
+    private String pendingDownloadMimeType;
 
     public class AndroidSecurityBridge {
         @JavascriptInterface
@@ -82,6 +96,52 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
 
             ((SocialLoginPlugin) plugin).handleGoogleLoginIntent(requestCode, data);
         }
+    }
+
+    private void enqueueDownload(String url, String userAgent, String contentDisposition, String mimeType) {
+        String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+        DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
+        request.setTitle(fileName);
+        request.setDescription("Downloading learning material");
+        request.setMimeType(mimeType);
+        request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+        request.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName);
+        request.setAllowedOverMetered(true);
+        request.setAllowedOverRoaming(false);
+
+        if (userAgent != null && !userAgent.isEmpty()) {
+            request.addRequestHeader("User-Agent", userAgent);
+        }
+        String cookie = CookieManager.getInstance().getCookie(url);
+        if (cookie != null && !cookie.isEmpty()) {
+            request.addRequestHeader("Cookie", cookie);
+        }
+
+        DownloadManager downloadManager = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
+        if (downloadManager == null) {
+            Toast.makeText(this, "Unable to start the download", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        downloadManager.enqueue(request);
+        Toast.makeText(this, "Downloading " + fileName, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_DOWNLOAD_STORAGE_PERMISSION) return;
+
+        if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            enqueueDownload(pendingDownloadUrl, pendingDownloadUserAgent, pendingDownloadContentDisposition, pendingDownloadMimeType);
+        } else {
+            Toast.makeText(this, "Storage permission is required to save this PDF", Toast.LENGTH_LONG).show();
+        }
+
+        pendingDownloadUrl = null;
+        pendingDownloadUserAgent = null;
+        pendingDownloadContentDisposition = null;
+        pendingDownloadMimeType = null;
     }
 
     @Override
@@ -149,6 +209,19 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 WebView webView = getBridge() != null ? getBridge().getWebView() : null;
                 if (webView != null) {
                     webView.addJavascriptInterface(new AndroidSecurityBridge(), "AndroidSecurityBridge");
+                    webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
+                        if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                                checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                            pendingDownloadUrl = url;
+                            pendingDownloadUserAgent = userAgent;
+                            pendingDownloadContentDisposition = contentDisposition;
+                            pendingDownloadMimeType = mimeType;
+                            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_DOWNLOAD_STORAGE_PERMISSION);
+                            return;
+                        }
+
+                        enqueueDownload(url, userAgent, contentDisposition, mimeType);
+                    });
 
                     WebSettings webSettings = webView.getSettings();
                     webSettings.setDomStorageEnabled(true);

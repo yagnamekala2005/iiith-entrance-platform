@@ -6,6 +6,7 @@ export function normalizeLearningText(value: string): string {
     .replace(/<\/?b>/gi, "**")
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/<[^>]+>/g, "")
+    .replace(/\*{2,}([^*]+?)\*{2,}/g, "**$1**")
     .replace(/&nbsp;/gi, " ")
     .replace(/&amp;/gi, "&")
     .replace(/&lt;/gi, "<")

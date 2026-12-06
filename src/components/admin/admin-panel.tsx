@@ -33,6 +33,7 @@ import {
 } from "@/lib/learning/topic-content";
 import { createClient } from "@/lib/supabase/client";
 import { LogoutConfirmModal } from "@/components/auth/logout-confirm-modal";
+import { LearningExplanationEditor } from "@/components/admin/learning-explanation-editor";
 
 interface SubjectItem {
   id: string;
@@ -189,7 +190,6 @@ export function AdminPanel({
   const [isSavingTopicContent, setIsSavingTopicContent] = useState<boolean>(false);
   const [uploadingPdfIndex, setUploadingPdfIndex] = useState<number | null>(null);
   const learningPdfInputRef = useRef<HTMLInputElement | null>(null);
-  const learningExplanationRef = useRef<HTMLTextAreaElement | null>(null);
   const [pdfUploadTargetIndex, setPdfUploadTargetIndex] = useState<number | null>(null);
 
   // References to keep event handlers current without re-attaching listeners
@@ -1223,32 +1223,6 @@ export function AdminPanel({
         setAdminEnrollMsg(`❌ ${res.error}`);
       }
     });
-  };
-
-  const handleBoldExplanationSelection = () => {
-    const textarea = learningExplanationRef.current;
-    if (!textarea) return;
-
-    const start = textarea.selectionStart;
-    const end = textarea.selectionEnd;
-    const selectedText = editExplanation.slice(start, end);
-
-    if (selectedText) {
-      const replacement = `**${selectedText}**`;
-      setEditExplanation((current) => `${current.slice(0, start)}${replacement}${current.slice(end)}`);
-      window.requestAnimationFrame(() => {
-        textarea.focus();
-        textarea.setSelectionRange(start + 2, start + 2 + selectedText.length);
-      });
-    } else {
-      textarea.focus();
-      const replacement = "****";
-      setEditExplanation((current) => `${current.slice(0, start)}${replacement}${current.slice(end)}`);
-      window.requestAnimationFrame(() => {
-        textarea.focus();
-        textarea.setSelectionRange(start + 2, start + 2);
-      });
-    }
   };
 
   return (
@@ -2852,32 +2826,10 @@ export function AdminPanel({
                   </div>
 
                   {/* 2. Detailed Explanation & Theory */}
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-                        Detailed Explanation &amp; Theory Notes
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleBoldExplanationSelection}
-                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-black text-slate-800 hover:border-blue-500 hover:text-blue-700"
-                        title="Bold selected text"
-                      >
-                        B
-                      </button>
-                    </div>
-                    <span className="mt-1 block text-[11px] text-slate-500">
-                      Select text, then press B to make it bold. Markdown-style headings and bullets are supported.
-                    </span>
-                    <textarea
-                      ref={learningExplanationRef}
-                      rows={6}
-                      value={editExplanation}
-                      onChange={(e) => setEditExplanation(e.target.value)}
-                      placeholder="Enter detailed concept explanations, core theorems, step-by-step methodologies, and derivation notes..."
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-                    />
-                  </div>
+                  <LearningExplanationEditor
+                    content={editExplanation}
+                    onChange={setEditExplanation}
+                  />
 
                   {/* 3. Formulas & Key Rules / Short-cuts */}
                   <div>
