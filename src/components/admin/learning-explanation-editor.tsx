@@ -32,6 +32,23 @@ function editorHtmlToMarkdown(editor: HTMLDivElement): string {
     .replace(/\n+$/, "");
 }
 
+function handlePlainTextPaste(event: React.ClipboardEvent<HTMLDivElement>) {
+  event.preventDefault();
+  const text = event.clipboardData.getData("text/plain");
+  const selection = window.getSelection();
+  if (!selection?.rangeCount) return;
+
+  const range = selection.getRangeAt(0);
+  range.deleteContents();
+  const textNode = document.createTextNode(text);
+  range.insertNode(textNode);
+  range.setStartAfter(textNode);
+  range.collapse(true);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  event.currentTarget.dispatchEvent(new InputEvent("input", { bubbles: true }));
+}
+
 export function LearningExplanationEditor({
   content,
   onChange,
@@ -90,6 +107,7 @@ export function LearningExplanationEditor({
         aria-label="Detailed explanation and theory notes"
         aria-multiline="true"
         data-placeholder="Enter detailed concept explanations, core theorems, step-by-step methodologies, and derivation notes..."
+        onPaste={handlePlainTextPaste}
         onInput={(event) => onChange(editorHtmlToMarkdown(event.currentTarget))}
         dangerouslySetInnerHTML={initialHtml}
         className="mt-1.5 min-h-56 w-full whitespace-pre-wrap break-words rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 empty:before:pointer-events-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)]"
