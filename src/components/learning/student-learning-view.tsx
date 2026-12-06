@@ -320,6 +320,7 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
     const filename = `${safeTitle}${resource.type === "pdf" && !/\.pdf$/i.test(safeTitle) ? ".pdf" : ""}`;
     let downloadUrl = resource.url;
     let isSupabaseStorageFile = false;
+    let usesAttachmentEndpoint = false;
 
     try {
       const parsedUrl = new URL(resource.url);
@@ -328,6 +329,7 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
       if (isSupabaseStorageFile && resource.type === "pdf") {
         const downloadParams = new URLSearchParams({ url: resource.url, filename });
         downloadUrl = `/api/learning/download?${downloadParams.toString()}`;
+        usesAttachmentEndpoint = true;
       }
     } catch {
       // Keep using the original URL when a resource URL is not absolute.
@@ -335,9 +337,9 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
 
     const anchor = document.createElement("a");
     anchor.href = downloadUrl;
-    anchor.download = filename;
     anchor.rel = "noopener noreferrer";
     if (!isSupabaseStorageFile) anchor.target = "_blank";
+    if (!usesAttachmentEndpoint) anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
