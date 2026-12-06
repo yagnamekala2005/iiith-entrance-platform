@@ -6,6 +6,7 @@ import { parseTopicLearningContent, type LearningResource } from "@/lib/learning
 import { checkTopicPracticeAnswer, getTopicPracticeQuestions, type PracticeQuestion } from "@/lib/practice/actions";
 import type { LearningProgress, SubjectWithHierarchy } from "@/lib/content/queries";
 import { markTopicCompleted } from "@/lib/learning/progress-actions";
+import { LearningRichText } from "@/lib/learning/rich-text";
 import type { Topic } from "@/types/content";
 
 interface StudentLearningViewProps {
@@ -54,6 +55,7 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
   const [completingTopicId, setCompletingTopicId] = useState<string | null>(null);
   const [learningPercentage, setLearningPercentage] = useState<number>(learningProgress.percentage);
   const topicReaderRef = useRef<HTMLDivElement | null>(null);
+  const [downloadingResourceIndex, setDownloadingResourceIndex] = useState<number | null>(null);
 
   // Topic Practice Session State
   const [practiceTopic, setPracticeTopic] = useState<{
@@ -311,6 +313,31 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
   );
 
   const completedTopicsCount = completedTopicIds.length;
+
+  const downloadLearningResource = async (resource: LearningResource, index: number) => {
+    if (!resource.url) return;
+    setDownloadingResourceIndex(index);
+
+    try {
+      const response = await fetch(resource.url, { mode: "cors" });
+      if (!response.ok) throw new Error("Download failed");
+
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      const safeTitle = resource.title.replace(/[\\/:*?"<>|]+/g, "-").trim() || "learning-document";
+      anchor.href = objectUrl;
+      anchor.download = `${safeTitle}${resource.type === "pdf" ? ".pdf" : ""}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+    } catch {
+      window.open(resource.url, "_blank", "noopener,noreferrer");
+    } finally {
+      setDownloadingResourceIndex(null);
+    }
+  };
 
   return (
     <div className="space-y-8 w-full max-w-full overflow-x-hidden">
@@ -834,13 +861,13 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
                     </span>
                   </div>
                   {activeTopicContent.explanation && activeTopicContent.explanation.trim() ? (
-                    <div className="rounded-2xl border border-blue-100 bg-blue-50/30 p-6 text-sm leading-8 text-slate-800 whitespace-pre-wrap sm:p-8 sm:text-base">
-                      {activeTopicContent.explanation}
+                    <div className="rounded-2xl border border-blue-100 bg-blue-50/30 p-6 text-sm leading-8 text-slate-800 sm:p-8 sm:text-base">
+                      <LearningRichText content={activeTopicContent.explanation} />
                     </div>
                   ) : activeTopicContent.summary ? (
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm leading-8 text-slate-700 sm:p-8 sm:text-base">
                       <p className="mb-2 font-black text-slate-900">Topic Summary</p>
-                      {activeTopicContent.summary}
+                      <LearningRichText content={activeTopicContent.summary} />
                     </div>
                   ) : (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center">
@@ -898,14 +925,14 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
                                 </p>
                               </div>
                             </div>
-                            <a
-                              href={res.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-blue-800"
+                            <button
+                              type="button"
+                              onClick={() => void downloadLearningResource(res, idx)}
+                              disabled={downloadingResourceIndex === idx}
+                              className="rounded-xl bg-blue-700 px-4 py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-blue-800 disabled:cursor-wait disabled:opacity-70"
                             >
-                              Open / Download ↗
-                            </a>
+                              {downloadingResourceIndex === idx ? "Preparing..." : "Open / Download ↗"}
+                            </button>
                           </div>
                         );
                       })}

@@ -189,6 +189,7 @@ export function AdminPanel({
   const [isSavingTopicContent, setIsSavingTopicContent] = useState<boolean>(false);
   const [uploadingPdfIndex, setUploadingPdfIndex] = useState<number | null>(null);
   const learningPdfInputRef = useRef<HTMLInputElement | null>(null);
+  const learningExplanationRef = useRef<HTMLTextAreaElement | null>(null);
   const [pdfUploadTargetIndex, setPdfUploadTargetIndex] = useState<number | null>(null);
 
   // References to keep event handlers current without re-attaching listeners
@@ -1224,6 +1225,32 @@ export function AdminPanel({
     });
   };
 
+  const handleBoldExplanationSelection = () => {
+    const textarea = learningExplanationRef.current;
+    if (!textarea) return;
+
+    const start = textarea.selectionStart;
+    const end = textarea.selectionEnd;
+    const selectedText = editExplanation.slice(start, end);
+
+    if (selectedText) {
+      const replacement = `**${selectedText}**`;
+      setEditExplanation((current) => `${current.slice(0, start)}${replacement}${current.slice(end)}`);
+      window.requestAnimationFrame(() => {
+        textarea.focus();
+        textarea.setSelectionRange(start + 2, start + 2 + selectedText.length);
+      });
+    } else {
+      textarea.focus();
+      const replacement = "****";
+      setEditExplanation((current) => `${current.slice(0, start)}${replacement}${current.slice(end)}`);
+      window.requestAnimationFrame(() => {
+        textarea.focus();
+        textarea.setSelectionRange(start + 2, start + 2);
+      });
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[#f1f5f9] flex flex-col font-sans relative overflow-x-hidden w-full max-w-full">
       {/* Admin Top Navigation Bar */}
@@ -1895,7 +1922,7 @@ export function AdminPanel({
                     type="button"
                     onClick={handlePrevQuestion}
                     disabled={activeQuestionIndex === 0}
-                    className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 hover:border-slate-400 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-1.5 shadow-xs"
+                    className="rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 transition-all flex items-center gap-1.5 shadow-xs"
                     title="Navigate to Previous Question"
                   >
                     <span className="text-base font-black">◀</span>
@@ -2059,7 +2086,7 @@ export function AdminPanel({
                       max="10"
                       value={marks}
                       onChange={(e) => setMarks(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900 outline-none focus:border-blue-600 shadow-xs"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900 outline-none focus:border-blue-600"
                       required
                     />
                   </div>
@@ -2075,7 +2102,7 @@ export function AdminPanel({
                       max="5"
                       value={negativeMarks}
                       onChange={(e) => setNegativeMarks(Number(e.target.value))}
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900 outline-none focus:border-blue-600 shadow-xs"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm font-semibold text-slate-900 outline-none focus:border-blue-600"
                       required
                     />
                   </div>
@@ -2118,9 +2145,9 @@ export function AdminPanel({
                       return (
                         <div
                           key={label}
-                          className={`flex items-start gap-3 rounded-xl border p-3.5 transition-all ${
+                          className={`flex items-start gap-3 rounded-xl border p-3 transition-all ${
                             isCorrect
-                              ? "border-emerald-500 bg-emerald-50/50 shadow-xs ring-1 ring-emerald-400"
+                              ? "border-emerald-500 bg-emerald-50/50 ring-1 ring-emerald-400"
                               : "border-slate-200 bg-slate-50/50 hover:bg-white"
                           }`}
                         >
@@ -2212,7 +2239,7 @@ export function AdminPanel({
                     <button
                       type="submit"
                       disabled={isPending}
-                      className="rounded-xl bg-blue-700 px-6 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-md shadow-blue-700/20 hover:bg-blue-800 active:scale-95 disabled:opacity-50 transition-all flex items-center gap-2"
+                      className="rounded-xl bg-blue-700 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-blue-700/20 hover:bg-blue-800 active:scale-95 disabled:opacity-50 transition-all flex items-center gap-2"
                       title="Save this question, options, and explanation into Supabase"
                     >
                       <span>💾</span>
@@ -2230,7 +2257,7 @@ export function AdminPanel({
                       type="button"
                       onClick={handlePublishMockTest}
                       disabled={isPending || !selectedTargetTestId}
-                      className="rounded-xl bg-emerald-600 px-6 py-2.5 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 active:scale-95 disabled:opacity-50 transition-all flex items-center gap-2"
+                      className="rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 active:scale-95 disabled:opacity-50 transition-all flex items-center gap-2"
                       title="Publish this mock test so it becomes available for students"
                     >
                       <span>🚀</span>
@@ -2539,7 +2566,7 @@ export function AdminPanel({
                                 }
                               }}
                               disabled={isPending || targetChapterIdForTopic !== chapter.id || !newTopicName.trim()}
-                              className="rounded-lg bg-blue-700 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-blue-800 active:scale-95 disabled:opacity-40 transition-all"
+                              className="rounded-lg bg-blue-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-800 transition-all"
                             >
                               + Add Subtopic
                             </button>
@@ -2570,7 +2597,7 @@ export function AdminPanel({
                     <button
                       type="button"
                       onClick={() => setPracticeTopic(null)}
-                      className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                      className="rounded-xl p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
                     >
                       ✕
                     </button>
@@ -2629,7 +2656,7 @@ export function AdminPanel({
                               className={`h-8 min-w-8 rounded-lg border px-2 text-[11px] font-black transition-all ${
                                 practiceEditingId === question.id
                                   ? "border-emerald-600 bg-emerald-600 text-white"
-                                  : "border-slate-200 bg-white text-slate-700 hover:border-emerald-400 hover:bg-emerald-50"
+                                  : "border-slate-200 bg-slate-700 text-slate-100 hover:border-emerald-400 hover:bg-emerald-50"
                               }`}
                               title={`Open question ${index + 1}`}
                             >
@@ -2749,7 +2776,7 @@ export function AdminPanel({
                               value={practiceExplanation}
                               onChange={(e) => setPracticeExplanation(e.target.value)}
                               placeholder="Enter the explanation that students can open after answering..."
-                              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-900 outline-none focus:border-emerald-600"
+                              className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 outline-none focus:border-emerald-600"
                               required
                             />
                           </div>
@@ -2763,7 +2790,7 @@ export function AdminPanel({
                             <button
                               type="button"
                               onClick={() => setPracticeTopic(null)}
-                              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50"
+                              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-700 hover:bg-slate-50"
                             >
                               Close
                             </button>
@@ -2830,16 +2857,25 @@ export function AdminPanel({
                       <label className="block text-xs font-bold uppercase tracking-wider text-slate-700">
                         Detailed Explanation &amp; Theory Notes
                       </label>
-                      <span className="text-[11px] text-slate-500">
-                        Supports LaTeX $...$ &amp; multi-line formatted text
-                      </span>
+                      <button
+                        type="button"
+                        onClick={handleBoldExplanationSelection}
+                        className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-black text-slate-800 hover:border-blue-500 hover:text-blue-700"
+                        title="Bold selected text"
+                      >
+                        B
+                      </button>
                     </div>
+                    <span className="mt-1 block text-[11px] text-slate-500">
+                      Select text, then press B to make it bold. Markdown-style headings and bullets are supported.
+                    </span>
                     <textarea
+                      ref={learningExplanationRef}
                       rows={6}
                       value={editExplanation}
                       onChange={(e) => setEditExplanation(e.target.value)}
                       placeholder="Enter detailed concept explanations, core theorems, step-by-step methodologies, and derivation notes..."
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-sm text-slate-900 outline-none focus:border-blue-600"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
                     />
                   </div>
 
@@ -2856,7 +2892,7 @@ export function AdminPanel({
                       value={editFormulas}
                       onChange={(e) => setEditFormulas(e.target.value)}
                       placeholder="Enter standard formulas, shortcuts, speed math tricks, and essential identities for rapid problem solving..."
-                      className="mt-1.5 w-full rounded-xl border border-slate-300 p-3 text-sm font-mono text-slate-900 outline-none focus:border-blue-600"
+                      className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm font-mono text-slate-900 outline-none focus:border-blue-600"
                     />
                   </div>
 
@@ -2882,7 +2918,7 @@ export function AdminPanel({
                       <input
                         ref={learningPdfInputRef}
                         type="file"
-                        
+                        accept="application/pdf,.pdf"
                         className="hidden"
                         onChange={handlePdfFileSelected}
                       />
