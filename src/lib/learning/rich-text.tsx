@@ -15,17 +15,48 @@ export function normalizeLearningText(value: string): string {
 
 function renderInlineText(text: string, keyPrefix: string): React.ReactNode[] {
   const normalized = normalizeLearningText(text);
-  const parts = normalized.split(/(\*\*[^*]+\*\*)/g);
+  const parts: React.ReactNode[] = [];
+  let cursor = 0;
+  let partIndex = 0;
 
-  return parts.filter(Boolean).map((part, index) => {
-    if (part.startsWith("**") && part.endsWith("**")) {
-      return <strong key={`${keyPrefix}-bold-${index}`}>{part.slice(2, -2)}</strong>;
+  while (cursor < normalized.length) {
+    const openingMarker = normalized.indexOf("**", cursor);
+    if (openingMarker === -1) {
+      parts.push(<React.Fragment key={`${keyPrefix}-text-${partIndex++}`}>{normalized.slice(cursor)}</React.Fragment>);
+      break;
     }
-    return <React.Fragment key={`${keyPrefix}-text-${index}`}>{part}</React.Fragment>;
-  });
+
+    if (openingMarker > cursor) {
+      parts.push(<React.Fragment key={`${keyPrefix}-text-${partIndex++}`}>{normalized.slice(cursor, openingMarker)}</React.Fragment>);
+    }
+
+    const closingMarker = normalized.indexOf("**", openingMarker + 2);
+    const boldEnd = closingMarker === -1 ? normalized.length : closingMarker;
+    parts.push(<strong key={`${keyPrefix}-bold-${partIndex++}`}>{normalized.slice(openingMarker + 2, boldEnd)}</strong>);
+    cursor = closingMarker === -1 ? normalized.length : closingMarker + 2;
+  }
+
+  return parts;
 }
 
-export function LearningRichText({ content, className = "" }: { content: string; className?: string }) {
+export function LearningRichText({
+  content,
+  format = "markdown",
+  className = "",
+}: {
+  content: string;
+  format?: "html" | "markdown";
+  className?: string;
+}) {
+  if (format === "html") {
+    return (
+      <div
+        className={`whitespace-pre-wrap break-words text-sm leading-normal text-slate-900 ${className}`}
+        dangerouslySetInnerHTML={{ __html: content }}
+      />
+    );
+  }
+
   const lines = normalizeLearningText(content).replace(/\r/g, "").split("\n");
   const textClassName = "text-[15px] leading-7 text-slate-800 sm:text-base";
 

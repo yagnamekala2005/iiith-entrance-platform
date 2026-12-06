@@ -772,7 +772,7 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
                                           <div className="border-t border-slate-100 bg-slate-50/70 p-3 space-y-2.5 animate-in fade-in duration-150">
                                             {content.explanation && (
                                               <p className="text-xs text-slate-600 line-clamp-3 leading-relaxed">
-                                                {content.explanation.replace(/^[#\s*_-]+/gm, "").slice(0, 180)}...
+                                                {content.explanation.replace(/<[^>]+>/g, "").replace(/^[#\s*_-]+/gm, "").slice(0, 180)}...
                                               </p>
                                             )}
 
@@ -881,7 +881,10 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
                   </div>
                   {activeTopicContent.explanation && activeTopicContent.explanation.trim() ? (
                     <div className="rounded-2xl border border-blue-100 bg-blue-50/30 p-6 text-sm leading-8 text-slate-800 sm:p-8 sm:text-base">
-                      <LearningRichText content={activeTopicContent.explanation} />
+                      <LearningRichText
+                        content={activeTopicContent.explanation}
+                        format={activeTopicContent.explanationFormat}
+                      />
                     </div>
                   ) : activeTopicContent.summary ? (
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-sm leading-8 text-slate-700 sm:p-8 sm:text-base">

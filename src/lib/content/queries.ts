@@ -2,6 +2,7 @@ import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createPublicServerClient } from "@/lib/supabase/public";
+import { sanitizeTopicDescription } from "@/lib/learning/sanitize-rich-html";
 import type {
   Exam,
   ExamSection,
@@ -155,7 +156,12 @@ export const getSubjectsWithHierarchy = unstable_cache(
     const chaptersMap = new Map<string, (Chapter & { topics: Topic[] })[]>();
 
     (chapters || []).forEach((chap) => {
-      const chapTopics = (topics || []).filter((top) => top.chapter_id === chap.id);
+      const chapTopics = (topics || [])
+        .filter((top) => top.chapter_id === chap.id)
+        .map((topic) => ({
+          ...topic,
+          description: sanitizeTopicDescription(topic.description),
+        }));
       const existing = chaptersMap.get(chap.subject_id) || [];
       existing.push({ ...chap, topics: chapTopics });
       chaptersMap.set(chap.subject_id, existing);

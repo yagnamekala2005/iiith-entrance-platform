@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sanitizeLearningHtml } from "@/lib/learning/sanitize-rich-html";
 import { revalidatePath } from "next/cache";
 
 export interface CreateQuestionInput {
@@ -1317,6 +1318,7 @@ export interface TopicLearningContentInput {
   name?: string;
   summary?: string;
   explanation?: string;
+  explanationFormat?: "html" | "markdown";
   formulas?: string;
   resources?: {
     title: string;
@@ -1414,7 +1416,10 @@ export async function updateTopicLearningContent(
 
     const payload = JSON.stringify({
       summary: content.summary || "",
-      explanation: content.explanation || "",
+      explanation: content.explanationFormat === "html"
+        ? sanitizeLearningHtml(content.explanation || "")
+        : content.explanation || "",
+      explanation_format: content.explanationFormat === "html" ? "html" : "markdown",
       formulas: content.formulas || "",
       resources: content.resources || [],
     });

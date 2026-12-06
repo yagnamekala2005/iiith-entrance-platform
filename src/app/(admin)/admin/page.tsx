@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { redirect } from "next/navigation";
 import { AdminPanel } from "@/components/admin/admin-panel";
+import { sanitizeTopicDescription } from "@/lib/learning/sanitize-rich-html";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,10 @@ export default async function AdminPage() {
       currentAdminEmail={user.email || ""}
       subjects={subjects || []}
       chapters={chapters || []}
-      topics={topics || []}
+      topics={(topics || []).map((topic) => ({
+        ...topic,
+        description: sanitizeTopicDescription(topic.description),
+      }))}
       exams={exams || []}
       tests={tests}
       initialQuestions={initialQuestions}

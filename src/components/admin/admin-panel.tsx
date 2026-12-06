@@ -185,6 +185,7 @@ export function AdminPanel({
   const [editingTopic, setEditingTopic] = useState<TopicItem | null>(null);
   const [editTopicName, setEditTopicName] = useState<string>("");
   const [editExplanation, setEditExplanation] = useState<string>("");
+  const [editExplanationFormat, setEditExplanationFormat] = useState<"html" | "markdown">("markdown");
   const [editFormulas, setEditFormulas] = useState<string>("");
   const [editResources, setEditResources] = useState<LearningResource[]>([]);
   const [isSavingTopicContent, setIsSavingTopicContent] = useState<boolean>(false);
@@ -1106,6 +1107,7 @@ export function AdminPanel({
     setEditTopicName(topic.name);
     const content = parseTopicLearningContent(topic.description);
     setEditExplanation(content.explanation || "");
+    setEditExplanationFormat(content.explanationFormat || "markdown");
     setEditFormulas(content.formulas || "");
     setEditResources(content.resources && content.resources.length > 0 ? content.resources : []);
     window.history.pushState({ adminStudio: true, modal: "topic" }, "");
@@ -1189,6 +1191,7 @@ export function AdminPanel({
     const res = await updateTopicLearningContent(editingTopic.id, {
       name: editTopicName.trim(),
       explanation: editExplanation.trim(),
+      explanationFormat: editExplanationFormat,
       formulas: editFormulas.trim(),
       resources: validResources,
     });
@@ -2828,7 +2831,11 @@ export function AdminPanel({
                   {/* 2. Detailed Explanation & Theory */}
                   <LearningExplanationEditor
                     content={editExplanation}
-                    onChange={setEditExplanation}
+                    format={editExplanationFormat}
+                    onChange={(value) => {
+                      setEditExplanation(value);
+                      setEditExplanationFormat("html");
+                    }}
                   />
 
                   {/* 3. Formulas & Key Rules / Short-cuts */}

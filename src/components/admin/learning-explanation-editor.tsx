@@ -12,37 +12,85 @@ function markdownToEditorHtml(markdown: string): string {
     .replace(/\n/g, "<br>");
 }
 
-function editorHtmlToMarkdown(editor: HTMLDivElement): string {
-  const serializeNode = (node: Node): string => {
-    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue || "";
-    if (!(node instanceof HTMLElement)) return "";
+const allowedClipboardTags = new Set([
+  "a", "b", "blockquote", "br", "caption", "code", "dd", "div", "dl", "dt", "em", "h1", "h2",
+  "h3", "h4", "h5", "h6", "i", "li", "mark", "ol", "p", "pre", "s", "small", "span", "strike",
+  "strong", "sub", "sup", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "u", "ul",
+]);
 
-    const tagName = node.tagName.toLowerCase();
-    if (tagName === "br") return "\n";
+const allowedClipboardStyles = [
+  "background-color", "color", "font-family", "font-size", "font-style", "font-weight", "line-height",
+  "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "padding-left", "padding-right",
+  "text-align", "text-decoration", "vertical-align", "white-space",
+];
 
-    const content = Array.from(node.childNodes, serializeNode).join("");
-    if (tagName === "strong" || tagName === "b") return `**${content}**`;
-    if (["div", "p", "li"].includes(tagName)) return `${content}\n`;
-    return content;
-  };
+function sanitizeClipboardNode(node: Node): Node | null {
+  if (node.nodeType === Node.TEXT_NODE) return document.createTextNode(node.nodeValue || "");
+  if (!(node instanceof HTMLElement)) return null;
 
-  return Array.from(editor.childNodes, serializeNode)
-    .join("")
-    .replace(/\u00a0/g, " ")
-    .replace(/\n+$/, "");
+  const tagName = node.tagName.toLowerCase();
+  if (["iframe", "object", "script", "style", "svg"].includes(tagName)) return null;
+
+  const isFontTag = tagName === "font";
+  const safeTag = allowedClipboardTags.has(tagName) ? tagName : isFontTag ? "span" : null;
+  const safeElement = safeTag ? document.createElement(safeTag) : document.createDocumentFragment();
+
+  if (safeElement instanceof HTMLElement) {
+    for (const property of allowedClipboardStyles) {
+      const value = node.style.getPropertyValue(property).trim();
+      if (!value || /[<>;{}]/.test(value) || /\b(?:url|expression)\s*\(/i.test(value)) continue;
+      safeElement.style.setProperty(property, value);
+    }
+
+    if (tagName === "a") {
+      const href = node.getAttribute("href");
+      if (href && /^(https?:|mailto:|tel:)/i.test(href)) safeElement.setAttribute("href", href);
+    }
+
+    if (isFontTag) {
+      const color = node.getAttribute("color");
+      const face = node.getAttribute("face");
+      const size = node.getAttribute("size");
+      if (color && /^(#[\da-f]{3,8}|[a-z]{1,24})$/i.test(color)) safeElement.style.setProperty("color", color);
+      if (face && /^[a-z\d ,"'_-]+$/i.test(face)) safeElement.style.setProperty("font-family", face);
+      if (size && /^[1-7]$/.test(size)) safeElement.style.setProperty("font-size", `${8 + Number(size) * 2}px`);
+    }
+  }
+
+  for (const child of Array.from(node.childNodes)) {
+    const safeChild = sanitizeClipboardNode(child);
+    if (safeChild) safeElement.appendChild(safeChild);
+  }
+
+  return safeElement;
 }
 
-function handlePlainTextPaste(event: React.ClipboardEvent<HTMLDivElement>) {
+function handleFormattedPaste(event: React.ClipboardEvent<HTMLDivElement>) {
   event.preventDefault();
+  const html = event.clipboardData.getData("text/html");
   const text = event.clipboardData.getData("text/plain");
   const selection = window.getSelection();
   if (!selection?.rangeCount) return;
 
   const range = selection.getRangeAt(0);
   range.deleteContents();
-  const textNode = document.createTextNode(text);
-  range.insertNode(textNode);
-  range.setStartAfter(textNode);
+
+  let pastedContent: Node;
+  if (html) {
+    const parsedHtml = new DOMParser().parseFromString(html, "text/html");
+    const fragment = document.createDocumentFragment();
+    for (const child of Array.from(parsedHtml.body.childNodes)) {
+      const safeChild = sanitizeClipboardNode(child);
+      if (safeChild) fragment.appendChild(safeChild);
+    }
+    pastedContent = fragment.childNodes.length > 0 ? fragment : document.createTextNode(text);
+  } else {
+    pastedContent = document.createTextNode(text);
+  }
+
+  const lastNode = pastedContent.lastChild;
+  range.insertNode(pastedContent);
+  if (lastNode) range.setStartAfter(lastNode);
   range.collapse(true);
   selection.removeAllRanges();
   selection.addRange(range);
@@ -51,13 +99,17 @@ function handlePlainTextPaste(event: React.ClipboardEvent<HTMLDivElement>) {
 
 export function LearningExplanationEditor({
   content,
+  format,
   onChange,
 }: {
   content: string;
+  format: "html" | "markdown";
   onChange: (content: string) => void;
 }) {
   const editorRef = useRef<HTMLDivElement | null>(null);
-  const [initialHtml] = useState(() => ({ __html: markdownToEditorHtml(content) }));
+  const [initialHtml] = useState(() => ({
+    __html: format === "html" ? content : markdownToEditorHtml(content),
+  }));
 
   const handleBold = () => {
     const editor = editorRef.current;
@@ -77,7 +129,7 @@ export function LearningExplanationEditor({
     }
 
     document.execCommand("bold");
-    onChange(editorHtmlToMarkdown(editor));
+    onChange(editor.innerHTML);
   };
 
   return (
@@ -107,10 +159,10 @@ export function LearningExplanationEditor({
         aria-label="Detailed explanation and theory notes"
         aria-multiline="true"
         data-placeholder="Enter detailed concept explanations, core theorems, step-by-step methodologies, and derivation notes..."
-        onPaste={handlePlainTextPaste}
-        onInput={(event) => onChange(editorHtmlToMarkdown(event.currentTarget))}
+        onPaste={handleFormattedPaste}
+        onInput={(event) => onChange(event.currentTarget.innerHTML)}
         dangerouslySetInnerHTML={initialHtml}
-        className="mt-1.5 min-h-56 w-full whitespace-pre-wrap break-words rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 empty:before:pointer-events-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)]"
+        className="mt-1.5 min-h-56 w-full whitespace-pre-wrap break-words rounded-xl border border-slate-300 bg-white p-3.5 text-sm leading-normal text-slate-900 outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 empty:before:pointer-events-none empty:before:text-slate-400 empty:before:content-[attr(data-placeholder)]"
       />
     </div>
   );

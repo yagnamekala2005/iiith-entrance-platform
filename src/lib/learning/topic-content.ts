@@ -7,6 +7,7 @@ export interface LearningResource {
 export interface TopicLearningContent {
   summary?: string;
   explanation?: string;
+  explanationFormat?: "html" | "markdown";
   formulas?: string;
   resources?: LearningResource[];
   updated_at?: string;
@@ -21,6 +22,7 @@ export function parseTopicLearningContent(rawDescription?: string | null): Topic
     return {
       summary: "",
       explanation: "",
+      explanationFormat: "markdown",
       formulas: "",
       resources: [],
     };
@@ -34,6 +36,7 @@ export function parseTopicLearningContent(rawDescription?: string | null): Topic
       return {
         summary: typeof parsed.summary === "string" ? parsed.summary : "",
         explanation: typeof parsed.explanation === "string" ? parsed.explanation : "",
+        explanationFormat: parsed.explanation_format === "html" ? "html" : "markdown",
         formulas: typeof parsed.formulas === "string" ? parsed.formulas : "",
         resources: rawResources.map((resource) => {
           const candidate = resource as Partial<Record<"title" | "url" | "type", unknown>>;
@@ -57,6 +60,7 @@ export function parseTopicLearningContent(rawDescription?: string | null): Topic
   return {
     summary: rawDescription.trim(),
     explanation: "",
+    explanationFormat: "markdown",
     formulas: "",
     resources: [],
   };
