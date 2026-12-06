@@ -326,8 +326,8 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
       isSupabaseStorageFile = parsedUrl.hostname.endsWith(".supabase.co") &&
         parsedUrl.pathname.includes("/storage/v1/object/public/");
       if (isSupabaseStorageFile && resource.type === "pdf") {
-        parsedUrl.searchParams.set("download", filename);
-        downloadUrl = parsedUrl.toString();
+        const downloadParams = new URLSearchParams({ url: resource.url, filename });
+        downloadUrl = `/api/learning/download?${downloadParams.toString()}`;
       }
     } catch {
       // Keep using the original URL when a resource URL is not absolute.
