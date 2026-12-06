@@ -20,8 +20,10 @@ const allowedClipboardTags = new Set([
 
 const allowedClipboardStyles = [
   "background-color", "color", "font-family", "font-size", "font-style", "font-weight", "line-height",
-  "margin", "margin-bottom", "margin-left", "margin-right", "margin-top", "padding-left", "padding-right",
-  "text-align", "text-decoration", "vertical-align", "white-space",
+  "border", "border-bottom", "border-collapse", "border-left", "border-right", "border-spacing", "border-top",
+  "height", "list-style-type", "margin", "margin-bottom", "margin-left", "margin-right", "margin-top",
+  "max-height", "max-width", "padding-left", "padding-right", "text-align", "text-decoration", "text-indent",
+  "vertical-align", "white-space", "width",
 ];
 
 function sanitizeClipboardNode(node: Node): Node | null {
@@ -45,6 +47,13 @@ function sanitizeClipboardNode(node: Node): Node | null {
     if (tagName === "a") {
       const href = node.getAttribute("href");
       if (href && /^(https?:|mailto:|tel:)/i.test(href)) safeElement.setAttribute("href", href);
+    }
+
+    if (["table", "td", "th"].includes(tagName)) {
+      for (const attribute of ["border", "cellpadding", "cellspacing", "colspan", "rowspan", "width", "height"]) {
+        const value = node.getAttribute(attribute);
+        if (value && /^\d{1,4}$/.test(value)) safeElement.setAttribute(attribute, value);
+      }
     }
 
     if (isFontTag) {
