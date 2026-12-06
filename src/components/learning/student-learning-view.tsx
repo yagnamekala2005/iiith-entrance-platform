@@ -335,6 +335,19 @@ export function StudentLearningView({ subjects, learningProgress }: StudentLearn
       // Keep using the original URL when a resource URL is not absolute.
     }
 
+    const androidDownloadBridge = (
+      window as Window & {
+        AndroidDownloadBridge?: { requestDownload: (url: string, fileName: string) => void };
+      }
+    ).AndroidDownloadBridge;
+    if (usesAttachmentEndpoint && androidDownloadBridge) {
+      androidDownloadBridge.requestDownload(
+        new URL(downloadUrl, window.location.origin).toString(),
+        filename,
+      );
+      return;
+    }
+
     const anchor = document.createElement("a");
     anchor.href = downloadUrl;
     anchor.rel = "noopener noreferrer";

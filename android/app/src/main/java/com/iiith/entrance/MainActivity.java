@@ -39,6 +39,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
     private String pendingDownloadUserAgent;
     private String pendingDownloadContentDisposition;
     private String pendingDownloadMimeType;
+    private String pendingDownloadFilename;
 
     public class AndroidSecurityBridge {
         @JavascriptInterface
@@ -58,6 +59,37 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 public void run() {
                     getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
                 }
+            });
+        }
+    }
+
+    public class AndroidDownloadBridge {
+        @JavascriptInterface
+        public void requestDownload(String url, String fileName) {
+            runOnUiThread(() -> {
+                Uri downloadUri = Uri.parse(url);
+                WebView webView = getBridge() != null ? getBridge().getWebView() : null;
+                Uri pageUri = webView != null ? Uri.parse(webView.getUrl()) : null;
+                if (pageUri == null || !"https".equals(downloadUri.getScheme()) ||
+                        !pageUri.getHost().equals(downloadUri.getHost()) ||
+                        !"/api/learning/download".equals(downloadUri.getPath())) {
+                    Toast.makeText(MainActivity.this, "Invalid PDF download link", Toast.LENGTH_LONG).show();
+                    return;
+                }
+
+                String userAgent = webView.getSettings().getUserAgentString();
+                if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
+                        checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                    pendingDownloadUrl = url;
+                    pendingDownloadUserAgent = userAgent;
+                    pendingDownloadContentDisposition = null;
+                    pendingDownloadMimeType = "application/pdf";
+                    pendingDownloadFilename = fileName;
+                    requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_DOWNLOAD_STORAGE_PERMISSION);
+                    return;
+                }
+
+                enqueueDownload(url, userAgent, null, "application/pdf", fileName);
             });
         }
     }
@@ -98,8 +130,10 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         }
     }
 
-    private void enqueueDownload(String url, String userAgent, String contentDisposition, String mimeType) {
-        String fileName = URLUtil.guessFileName(url, contentDisposition, mimeType);
+    private void enqueueDownload(String url, String userAgent, String contentDisposition, String mimeType, String requestedFilename) {
+        String fileName = requestedFilename == null || requestedFilename.trim().isEmpty()
+                ? URLUtil.guessFileName(url, contentDisposition, mimeType)
+                : requestedFilename.replaceAll("[\\\\/:*?\"<>|\\r\\n]+", "-");
         DownloadManager.Request request = new DownloadManager.Request(Uri.parse(url));
         request.setTitle(fileName);
         request.setDescription("Downloading learning material");
@@ -133,7 +167,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         if (requestCode != REQUEST_DOWNLOAD_STORAGE_PERMISSION) return;
 
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            enqueueDownload(pendingDownloadUrl, pendingDownloadUserAgent, pendingDownloadContentDisposition, pendingDownloadMimeType);
+            enqueueDownload(pendingDownloadUrl, pendingDownloadUserAgent, pendingDownloadContentDisposition, pendingDownloadMimeType, pendingDownloadFilename);
         } else {
             Toast.makeText(this, "Storage permission is required to save this PDF", Toast.LENGTH_LONG).show();
         }
@@ -142,6 +176,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
         pendingDownloadUserAgent = null;
         pendingDownloadContentDisposition = null;
         pendingDownloadMimeType = null;
+        pendingDownloadFilename = null;
     }
 
     @Override
@@ -209,6 +244,7 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                 WebView webView = getBridge() != null ? getBridge().getWebView() : null;
                 if (webView != null) {
                     webView.addJavascriptInterface(new AndroidSecurityBridge(), "AndroidSecurityBridge");
+                    webView.addJavascriptInterface(new AndroidDownloadBridge(), "AndroidDownloadBridge");
                     webView.setDownloadListener((url, userAgent, contentDisposition, mimeType, contentLength) -> {
                         if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P &&
                                 checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
@@ -216,11 +252,12 @@ public class MainActivity extends BridgeActivity implements ModifiedMainActivity
                             pendingDownloadUserAgent = userAgent;
                             pendingDownloadContentDisposition = contentDisposition;
                             pendingDownloadMimeType = mimeType;
+                            pendingDownloadFilename = null;
                             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_DOWNLOAD_STORAGE_PERMISSION);
                             return;
                         }
 
-                        enqueueDownload(url, userAgent, contentDisposition, mimeType);
+                        enqueueDownload(url, userAgent, contentDisposition, mimeType, null);
                     });
 
                     WebSettings webSettings = webView.getSettings();
