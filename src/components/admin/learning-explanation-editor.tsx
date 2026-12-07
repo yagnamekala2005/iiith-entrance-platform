@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function markdownToEditorHtml(markdown: string): string {
   return markdown
@@ -146,35 +146,34 @@ export function LearningExplanationEditor({
   const rememberSelection = () => {
     const editor = editorRef.current;
     const selection = window.getSelection();
-    if (editor && selection?.rangeCount && selection.anchorNode && editor.contains(selection.anchorNode)) {
+    if (
+      editor && selection?.rangeCount && !selection.isCollapsed && selection.anchorNode &&
+      selection.focusNode && editor.contains(selection.anchorNode) && editor.contains(selection.focusNode)
+    ) {
       savedSelectionRef.current = selection.getRangeAt(0).cloneRange();
     }
   };
+
+  useEffect(() => {
+    document.addEventListener("selectionchange", rememberSelection);
+    return () => document.removeEventListener("selectionchange", rememberSelection);
+  });
 
   const restoreSelection = () => {
     const editor = editorRef.current;
     if (!editor) return null;
 
-    editor.focus();
+    const savedRange = savedSelectionRef.current;
+    if (
+      !savedRange || savedRange.collapsed || !editor.contains(savedRange.startContainer) ||
+      !editor.contains(savedRange.endContainer)
+    ) return null;
+
+    editor.focus({ preventScroll: true });
     const selection = window.getSelection();
     if (!selection) return null;
-
     selection.removeAllRanges();
-    const savedRange = savedSelectionRef.current;
-    if (savedRange && editor.contains(savedRange.commonAncestorContainer)) {
-      selection.addRange(savedRange);
-    } else {
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      selection.addRange(range);
-    }
-
-    if (selection.isCollapsed) {
-      const range = document.createRange();
-      range.selectNodeContents(editor);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    }
+    selection.addRange(savedRange);
 
     return selection;
   };
@@ -185,10 +184,7 @@ export function LearningExplanationEditor({
   };
 
   const handleBold = () => {
-    const editor = editorRef.current;
-    if (!editor) return;
-
-    restoreSelection();
+    if (!restoreSelection()) return;
     document.execCommand("bold");
     emitChange();
   };
@@ -230,6 +226,7 @@ export function LearningExplanationEditor({
           <button
             type="button"
             onClick={() => handleFontSize(-1)}
+            onPointerDown={rememberSelection}
             onMouseDown={(event) => event.preventDefault()}
             className="h-8 w-8 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:border-blue-500 hover:text-blue-700"
             title="Decrease selected text size"
@@ -240,6 +237,7 @@ export function LearningExplanationEditor({
           <button
             type="button"
             onClick={() => handleFontSize(1)}
+            onPointerDown={rememberSelection}
             onMouseDown={(event) => event.preventDefault()}
             className="h-8 w-8 rounded-md border border-slate-300 bg-white text-sm font-bold text-slate-800 hover:border-blue-500 hover:text-blue-700"
             title="Increase selected text size"
@@ -250,9 +248,10 @@ export function LearningExplanationEditor({
           <button
             type="button"
             onClick={handleBold}
+            onPointerDown={rememberSelection}
             onMouseDown={(event) => event.preventDefault()}
             className="h-8 w-8 rounded-md border border-slate-300 bg-white text-sm font-black text-slate-800 hover:border-blue-500 hover:text-blue-700"
-            title="Bold selected text, or the entire explanation when nothing is selected"
+            title="Bold selected text"
             aria-label="Bold text"
           >
             B
@@ -262,6 +261,7 @@ export function LearningExplanationEditor({
             <input
               type="color"
               value={textColor}
+              onPointerDown={rememberSelection}
               onMouseDown={rememberSelection}
               onChange={(event) => handleTextColor(event.currentTarget.value)}
               aria-label="Text color"
@@ -271,7 +271,7 @@ export function LearningExplanationEditor({
         </div>
       </div>
       <span className="mt-1 block text-[11px] text-slate-500">
-        Select text to format a section, or leave nothing selected to format the entire explanation. Markdown-style headings and bullets are supported.
+        Select text before using the formatting controls. Markdown-style headings and bullets are supported.
       </span>
       <div
         ref={editorRef}
